@@ -66,7 +66,7 @@ def load_default_pair() -> Tuple[np.ndarray, np.ndarray, str]:
         return (
             near_img,
             far_img,
-            "已加载默认示例图（近看：source/einstein.png | 远看：source/marilyn.png）。",
+            "已加载示例素材：爱因斯坦、梦露。",
         )
 
     size = 380

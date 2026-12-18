@@ -158,6 +158,13 @@ def apply_application_icon(app: QApplication, window: Optional[QWidget] = None) 
         QTimer.singleShot(0, lambda data=png_bytes: _set_macos_dock_icon_png(data))
 
 
+def render_text_image(text: str, width: int, height: int, style=None) -> np.ndarray:
+    """Re-exported from :mod:`typography` for backwards compatibility."""
+    from typography import render_text_image as _render
+
+    return _render(text, width, height, style)
+
+
 def numpy_rgb_to_qimage(rgb: np.ndarray) -> QImage:
     """turn (H, W, 3) uint8 RGB array into QImage."""
     if rgb.ndim == 2:
@@ -174,16 +181,21 @@ class BaseImageCanvas(QWidget):
 
     def __init__(self, placeholder_text: str = "", parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self._image_rgb: Optional[np.ndarray] = None
+        self._source_shape: Optional[Tuple[int, int]] = None
         self._qimage: Optional[QImage] = None
         self._placeholder_text = placeholder_text
         self._display_scale: float = 1.0
         self.setMinimumSize(180, 160)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_image(self, rgb: Optional[np.ndarray]) -> None:
-        self._image_rgb = rgb
+    def set_image(self, rgb: Optional[np.ndarray], *, source_shape: Optional[Tuple[int, int]] = None) -> None:
+        # A downsampled preview still edits the original, full-resolution mask.
+        self._source_shape = (source_shape or rgb.shape[:2]) if rgb is not None else None
         self._qimage = numpy_rgb_to_qimage(rgb) if rgb is not None else None
+        self.update()
+
+    def set_placeholder(self, text: str) -> None:
+        self._placeholder_text = text
         self.update()
 
     def set_display_scale(self, ratio: float) -> None:
@@ -191,9 +203,7 @@ class BaseImageCanvas(QWidget):
         self.update()
 
     def image_shape(self) -> Optional[Tuple[int, int]]:
-        if self._image_rgb is None:
-            return None
-        return self._image_rgb.shape[:2]
+        return self._source_shape
 
     def _compute_draw_rect(self) -> QRectF:
         margin = 6.0
@@ -223,8 +233,7 @@ class BaseImageCanvas(QWidget):
         if not clamp and (rel_x < 0.0 or rel_x > 1.0 or rel_y < 0.0 or rel_y > 1.0):
             return None
 
-        iw = float(self._qimage.width())
-        ih = float(self._qimage.height())
+        ih, iw = self._source_shape
         ix = float(np.clip(rel_x * iw, 0.0, iw - 1.0))
         iy = float(np.clip(rel_y * ih, 0.0, ih - 1.0))
         return (ix, iy)
@@ -233,8 +242,7 @@ class BaseImageCanvas(QWidget):
         if self._qimage is None:
             return None
         rect = self._compute_draw_rect()
-        iw = max(1.0, float(self._qimage.width()))
-        ih = max(1.0, float(self._qimage.height()))
+        ih, iw = self._source_shape
         wx = rect.left() + (pt[0] / iw) * rect.width()
         wy = rect.top() + (pt[1] / ih) * rect.height()
         return QPointF(wx, wy)
@@ -353,6 +361,7 @@ class MaskInteractiveCanvas(BaseImageCanvas):
 
     stroke_drawn = pyqtSignal(tuple, tuple, bool) # (pt1_img, pt2_img, is_erase)
     shape_selected = pyqtSignal(tuple, tuple, str, bool) # (pt1_img, pt2_img, shape, is_erase)
+    wheel_zoom = pyqtSignal(int) # (+1 zoom-in/closer, -1 zoom-out/farther)
 
     def __init__(self, placeholder_text: str = "混合图像预览区", parent: Optional[QWidget] = None) -> None:
         super().__init__(placeholder_text, parent)
@@ -462,6 +471,13 @@ class MaskInteractiveCanvas(BaseImageCanvas):
         self._hover_widget_pos = None
         self.update()
 
+    def wheelEvent(self, event) -> None:
+        delta = event.angleDelta().y()
+        if delta == 0:
+            return
+        self.wheel_zoom.emit(1 if delta > 0 else -1)
+        event.accept()
+
     def _paint_overlay(self, painter: QPainter, draw_rect: QRectF) -> None:
         if self.show_mask_overlay and self._mask_overlay_qimg is not None:
             painter.drawImage(draw_rect, self._mask_overlay_qimg)
@@ -478,7 +494,7 @@ class MaskInteractiveCanvas(BaseImageCanvas):
             painter.setBrush(Qt.BrushStyle.NoBrush)
 
         if self.tool_mode in ("brush", "eraser") and self._hover_widget_pos is not None and self._qimage is not None:
-            scale_w = draw_rect.width() / max(1.0, float(self._qimage.width()))
+            scale_w = draw_rect.width() / self._source_shape[1]
             r_px = max(3.0, self.brush_radius_img * scale_w)
             c = QColor(39, 174, 96, 200) if self.tool_mode == "brush" else QColor(52, 152, 219, 200)
             painter.setPen(QPen(c, 1.5))
@@ -494,8 +510,8 @@ class PyramidStripWidget(QWidget):
         self.setMinimumHeight(185)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_pyramid_canvas(self, strip_rgb: np.ndarray) -> None:
-        self._strip_qimg = numpy_rgb_to_qimage(strip_rgb)
+    def set_pyramid_canvas(self, strip_rgb: Optional[np.ndarray]) -> None:
+        self._strip_qimg = numpy_rgb_to_qimage(strip_rgb) if strip_rgb is not None else None
         self.update()
 
     def paintEvent(self, event) -> None:

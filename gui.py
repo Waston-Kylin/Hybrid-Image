@@ -90,6 +90,7 @@ class HybridImageWindow(QMainWindow):
         self._loading_example = False
         self._dirty = {"mix": False, "portrait": False}
         self._example_key = ""
+        self._mix_preset = ""
         self._text_size = (1440, 960)
 
         # Typographic-portrait editor state.
@@ -122,7 +123,7 @@ class HybridImageWindow(QMainWindow):
             self.far_img = load_image_rgb(far_path) if far_path else far
             self._reset_to_basic_alignment(clear_mask=True)
         else:
-            self._load_example("classic3")
+            self._load_example("classic2")
 
     # interface
     def _build_ui(self) -> None:
@@ -400,7 +401,10 @@ class HybridImageWindow(QMainWindow):
                 buttons.append(button)
             return row, buttons
 
-        row, (self.btn_dual, self.btn_triple) = tabs([("双图", "dual"), ("三图", "triple")])
+        row, (self.btn_dual, self.btn_triple) = tabs(
+            [("双图", "dual"), ("三图", "triple")],
+            on_click=self._on_band_tab_clicked,
+        )
         self.btn_new = QPushButton("新建")
         self.btn_new.setToolTip("清空当前创作区，保留所选模式")
         self.btn_new.setMinimumHeight(30)
@@ -776,9 +780,21 @@ class HybridImageWindow(QMainWindow):
         self._example_key = key
         self.combo_examples.setCurrentIndex(self.combo_examples.findData(key))
 
+    def _on_band_tab_clicked(self, mode: str) -> None:
+        if not self._dirty["mix"]:
+            if mode == "triple" and self._mix_preset == "classic2":
+                self._load_example("classic3")
+                return
+            if mode == "dual" and self._mix_preset == "classic3":
+                self._load_example("classic2")
+                return
+        self._set_mode(mode)
+
     def _edited(self) -> None:
         if not self._loading_example:
             self._dirty[self._workspace] = True
+            if self._workspace == "mix":
+                self._mix_preset = ""
             self._select_example("")
         self._schedule_recompute()
 
@@ -833,10 +849,11 @@ class HybridImageWindow(QMainWindow):
 
     def _reset_mix(self, key: str) -> None:
         triple = key == "classic3" if key else self.triple_mode
+        self._mix_preset = key if key in ("classic2", "classic3") else ""
         self.texts = {band: "" for band in ("near", "mid", "far")}
         self.text_styles = {band: TextStyle() for band in self.texts}
         self.raw_near_img = self.raw_mid_img = self.far_img = None
-        preset = FusionParams(sigma1=1.0, sigma2=6.0, alpha=1.05, alpha_mid=1.15) if triple else FusionParams()
+        preset = FusionParams(sigma1=4.0, sigma2=6.0, alpha=1.00, alpha_mid=1.15) if triple else FusionParams()
         if key:
             einstein, self.far_img, _ = load_default_pair()
             if triple:

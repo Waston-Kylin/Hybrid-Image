@@ -88,20 +88,24 @@ class CreativeExampleTests(unittest.TestCase):
         window = HybridImageWindow()
         self.addCleanup(window.close)
         window._recompute_all()
+        self.assertFalse(window.triple_mode)
+        self.assertEqual(window.texts["near"], "")
+        self.assertIsNone(window.last_output.mid_vis_uint8)
+        np.testing.assert_array_equal(window.last_output.hybrid_uint8, classic)
+
+        # Switching to untouched 3-image tab loads the 3-image default preset,
+        # and switching back to 2-image tab restores Einstein as the near image.
+        window.btn_triple.click()
+        window._recompute_all()
         self.assertTrue(window.triple_mode)
         self.assertEqual(window.texts["near"], DEMO_TEXT)
         self.assertIsNotNone(window.last_output.mid_vis_uint8)
 
-        window._load_example("classic2")
+        window.btn_dual.click()
         window._recompute_all()
         self.assertFalse(window.triple_mode)
         self.assertEqual(window.texts["near"], "")
         np.testing.assert_array_equal(window.last_output.hybrid_uint8, classic)
-
-        window._load_example("classic3")
-        window._recompute_all()
-        self.assertTrue(window.triple_mode)
-        self.assertEqual(window.texts["near"], DEMO_TEXT)
 
     def test_example_dropdown_loads_all_examples(self):
         from examples import EXAMPLES
@@ -166,6 +170,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_new_and_missing_middle(self):
         w = self.w
+        w.btn_triple.click()
         w.slider_alpha.setValue(126)
         with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Discard):
             w.btn_new.click()
@@ -191,6 +196,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_middle_first_and_all_text(self):
         w = self.w
+        w.btn_triple.click()
         w.btn_new.click()
         self.text('mid', '中间')
         self.text('far', '远')
@@ -210,9 +216,9 @@ class WorkspaceTests(unittest.TestCase):
         w._flush_result()
         result = w.last_output
         with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Cancel):
-            self.choose('classic2')
+            self.choose('classic3')
             w.btn_new.click()
-        self.assertTrue(w.triple_mode)
+        self.assertFalse(w.triple_mode)
         self.assertEqual(w.combo_examples.currentIndex(), 0)
         self.assertIs(w.last_output, result)
         self.assertEqual(w.texts['near'], '保留文字')

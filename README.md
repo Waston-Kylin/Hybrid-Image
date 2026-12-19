@@ -27,7 +27,7 @@ Run the application directly from the repository root:
 python main.py
 ```
 
-By default, the program opens the three-band preset: near-view text `HYBRID IMAGE`, `source/einstein.png` as the mid-view image ($I_{\text{mid}}$), and `source/marilyn.png` as the far-view image ($I_2$). Use the **加载示例** selector to switch to the classic Einstein–Marilyn pair or the typographic portrait.
+By default, the program opens in two-image mode (`双图`) with the classic preset: `source/einstein.png` as the near-view image ($I_1$) and `source/marilyn.png` as the far-view image ($I_2$). Switch to **三图** or use the **加载示例** selector to explore the three-band preset (`HYBRID IMAGE` / Einstein / Marilyn) or the typographic portrait.
 
 You can also preload custom images from the command line:
 
@@ -42,9 +42,9 @@ Command-line inputs start the classic two-image workflow; an omitted input falls
 - **Workspace Bar (`双图` / `三图` / `新建`)**: Switches between two-image and three-band mixing; **新建** clears the current creation area while keeping the selected mode. The mixing and typographic-portrait workspaces keep separate drafts, and replacing unsaved work asks for confirmation.
 - **Mode Toggle (`普通混合` / `文字像素画`)**: Shown while **三图** is not selected; switches between the image-mixing workspace and the readable typographic-portrait editor. **文字像素画** opens the portrait editor for that draft, and **普通混合** returns to two-image mixing.
 - **Example Selector (`加载示例`)**: Provides grouped ready-made presets:
-  - **2图模式 — 经典：爱因斯坦 × 梦露**: the classic two-image pair (Einstein as high-frequency near view, Marilyn as low-frequency far view).
+  - **2图模式 — 经典：爱因斯坦 × 梦露**: the startup preset, loading the classic two-image pair (`source/einstein.png` as high-frequency near view, `source/marilyn.png` as low-frequency far view).
   - **2图模式 — 公式肖像：文字构成爱因斯坦**: opens **文字像素画** with the `E = mc²` paragraph and Einstein as the target photo, using 22 px text and 59% contrast. The pre-generated result is `examples/einstein_typography.png`.
-  - **3图模式 — 默认：文字 / 爱因斯坦 / 梦露**: the startup preset, using near-view text `HYBRID IMAGE`, mid-view Einstein, and far-view Marilyn with $\sigma_1=1.0$, $\sigma_2=6.0$, $\alpha=1.05$, $\alpha_{\text{mid}}=1.15$, and $\beta=1.0$.
+  - **3图模式 — 默认：文字 / 爱因斯坦 / 梦露**: the default three-band preset, using near-view text `HYBRID IMAGE`, mid-view Einstein, and far-view Marilyn with $\sigma_1=4.0$, $\sigma_2=6.0$, $\alpha=1.00$, $\alpha_{\text{mid}}=1.15$, and $\beta=1.0$.
 - **Static Output**: Every example and user composition produces one static hybrid image. The distance slider and mouse wheel only resample that image; they never swap sources, wording, or blending weights.
 - **Regenerating the Example**: Run `python generate_examples.py` to rebuild `examples/einstein_typography.png` with the same builder the GUI uses, so the exported file matches the in-app portrait.
 
@@ -158,7 +158,7 @@ where $k$ is the **文字对比度** setting. The base term keeps the photo's la
 
 ## Documentation
 
-- [main.py](main.py): Application entry point. Parses optional CLI arguments (`--near`, `--far`; these start the two-image workflow), initializes cross-platform taskbar/Dock identifiers, applies the application icon, and launches the maximized main window with the default three-band example.
+- [main.py](main.py): Application entry point. Parses optional CLI arguments (`--near`, `--far`; these start the two-image workflow), initializes cross-platform taskbar/Dock identifiers, applies the application icon, and launches the maximized main window with the default two-image Einstein–Marilyn example.
 - [gui.py](gui.py): Main PyQt6 window (`HybridImageWindow`). Organizes the layout, connects interactive sliders and buttons with debounced real-time updates, manages the dual/triple and mixing/typographic-portrait workspaces, typed-text source dialogs, grouped example presets, unsaved-change confirmation, alignment and mask callbacks, mouse-wheel distance zoom, and image import/export.
 - [widgets.py](widgets.py): Custom PyQt6 interactive UI components, including `BaseImageCanvas` (scaled source preview with placeholder support), `PointSelectCanvas` (landmark picking with numbered markers), `MaskInteractiveCanvas` (brush/eraser strokes, rectangle/ellipse ROI selection, mask overlay, wheel-driven distance zoom, and distance zoom rendering), `PyramidStripWidget` (multi-scale pyramid viewer), and rounded icon rendering.
 - [filters.py](filters.py): Spatial and frequency-domain filtering module. Implements spatial Gaussian blur as well as 2D FFT Gaussian, Butterworth, and Ideal low-pass/high-pass filters with independent cutoff parameters $\sigma_1$ and $\sigma_2$.
@@ -171,5 +171,5 @@ where $k$ is the **文字对比度** setting. The base term keeps the photo's la
 - [mask.py](mask.py): Spatial weight mask manager (`LocalMaskManager`). Supports soft brush painting/erasing, rectangular and elliptical ROI shapes, Sobel edge-density mask generation, Spectral Residual saliency mask generation, and Gaussian boundary feathering.
 - [pyramid.py](pyramid.py): Multi-scale preview module. Builds a 5-level Gaussian pyramid (`1x`, `1/2`, `1/4`, `1/8`, `1/16`), renders a labeled comparison canvas for live preview and export, and performs area-integrated downsampling for dynamic viewing-distance simulation.
 - [io_utils.py](io_utils.py): Cross-platform file I/O utilities using relative paths (`pathlib.Path`). Supports Unicode/non-ASCII file paths via `numpy.fromfile` and `cv2.imdecode` / `cv2.imencode`, and loads default sample assets from `source/`.
-- [source/](./source/): Default sample assets directory containing `einstein.png` (mid-view input in the default three-band preset and near-view input in the classic pair), `marilyn.png` (far-view input), and `Einstein-Marilyn.png` (application icon).
+- [source/](./source/): Default sample assets directory containing `einstein.png` (near-view input in the default two-image mode and mid-view input in the three-band preset), `marilyn.png` (far-view input), and `Einstein-Marilyn.png` (application icon).
 - [examples/](./examples/): Pre-generated example outputs, including `einstein_typography.png` (the typographic-portrait preset).
